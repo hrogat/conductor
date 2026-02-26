@@ -37,6 +37,7 @@ import com.netflix.conductor.core.utils.QueueUtils;
 import com.netflix.conductor.dao.QueueDAO;
 import com.netflix.conductor.metrics.Monitors;
 import com.netflix.conductor.model.TaskModel;
+import com.netflix.conductor.core.exception.NotFoundException;
 
 @Audit
 @Trace
@@ -153,7 +154,10 @@ public class TaskServiceImpl implements TaskService {
             Map<String, Object> output) {
         Task pending = getPendingTaskForWorkflow(workflowId, taskRefName);
         if (pending == null) {
-            return null;
+            throw new NotFoundException(
+                    String.format(
+                            "Found no running task %s of workflow %s to update",
+                            taskRefName, workflowId));
         }
 
         TaskResult taskResult = new TaskResult(pending);
