@@ -29,12 +29,14 @@ import com.netflix.conductor.common.metadata.tasks.TaskResult;
 import com.netflix.conductor.common.run.ExternalStorageLocation;
 import com.netflix.conductor.common.run.SearchResult;
 import com.netflix.conductor.common.run.TaskSummary;
+import com.netflix.conductor.core.exception.NotFoundException;
 import com.netflix.conductor.model.TaskModel;
 import com.netflix.conductor.service.TaskService;
 import com.netflix.conductor.service.WorkflowService;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -226,5 +228,26 @@ public class TaskResourceTest {
         assertEquals(
                 externalStorageLocation,
                 taskResource.getExternalStorageLocation("path", "operation", "payloadType"));
+    }
+
+    @Test
+    public void testUpdateTaskByRefName() {
+        Map<String, Object> output = new HashMap<>();
+        output.put("key", "value");
+        when(mockTaskService.updateTask("workflowId", "taskRefName", TaskResult.Status.COMPLETED, "workerId", output))
+                .thenReturn("taskId");
+        ResponseEntity<String> response = taskResource.updateTask("workflowId", "taskRefName", TaskResult.Status.COMPLETED, "workerId", output);
+        assertEquals(ResponseEntity.ok("taskId"), response);
+    }
+
+    @Test
+    public void testUpdateTaskByRefNameNotFound() {
+        Map<String, Object> output = new HashMap<>();
+        output.put("key", "value");
+        when(mockTaskService.updateTask("workflowId", "taskRefName", TaskResult.Status.COMPLETED, "workerId", output))
+                .thenReturn(null);
+        assertThrows(NotFoundException.class, () -> {
+            taskResource.updateTask("workflowId", "taskRefName", TaskResult.Status.COMPLETED, "workerId", output);
+        });
     }
 }
