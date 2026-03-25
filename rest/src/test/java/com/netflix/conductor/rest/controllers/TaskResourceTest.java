@@ -29,13 +29,16 @@ import com.netflix.conductor.common.metadata.tasks.TaskResult;
 import com.netflix.conductor.common.run.ExternalStorageLocation;
 import com.netflix.conductor.common.run.SearchResult;
 import com.netflix.conductor.common.run.TaskSummary;
+import com.netflix.conductor.core.exception.NotFoundException;
 import com.netflix.conductor.model.TaskModel;
 import com.netflix.conductor.service.TaskService;
 import com.netflix.conductor.service.WorkflowService;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -226,5 +229,46 @@ public class TaskResourceTest {
         assertEquals(
                 externalStorageLocation,
                 taskResource.getExternalStorageLocation("path", "operation", "payloadType"));
+    }
+
+    @Test
+    public void testUpdateTaskWithInvalidWorkflowId() {
+        // Mock workflowService to throw NotFoundException for invalid workflowId
+        when(workflowService.getExecutionStatus(anyString(), anyBoolean()))
+                .thenThrow(new NotFoundException("Workflow not found: %s", "invalid-workflow-id"));
+
+        // Verify that NotFoundException is thrown
+        assertThrows(
+                NotFoundException.class,
+                () -> {
+                    taskResource.updateTask(
+                            "invalid-workflow-id",
+                            "valid-task-ref",
+                            TaskResult.Status.COMPLETED,
+                            "worker1",
+                            new HashMap<>());
+                });
+    }
+
+    @Test
+    public void testUpdateTaskWithInvalidTaskRefName() {
+        // Mock workflowService to return a valid workflow
+        when(workflowService.getExecutionStatus(anyString(), anyBoolean())).thenReturn(null);
+
+        // Mock mockTaskService to throw NotFoundException for invalid taskRefName
+        when(mockTaskService.getPendingTaskForWorkflow(anyString(), anyString()))
+                .thenThrow(new NotFoundException("Task not found: %s", "invalid-task-ref"));
+
+        // Verify that NotFoundException is thrown
+        assertThrows(
+                NotFoundException.class,
+                () -> {
+                    taskResource.updateTask(
+                            "valid-workflow-id",
+                            "invalid-task-ref",
+                            TaskResult.Status.COMPLETED,
+                            "worker1",
+                            new HashMap<>());
+                });
     }
 }

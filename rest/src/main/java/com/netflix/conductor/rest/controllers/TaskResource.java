@@ -111,6 +111,12 @@ public class TaskResource {
             @RequestParam(value = "workerid", required = false) String workerId,
             @RequestBody Map<String, Object> output) {
 
+        // Validate workflow existence
+        workflowService.getExecutionStatus(workflowId, false);
+
+        // Validate taskRefName existence in the workflow
+        taskService.getPendingTaskForWorkflow(workflowId, taskRefName);
+
         return taskService.updateTask(workflowId, taskRefName, status, workerId, output);
     }
 
