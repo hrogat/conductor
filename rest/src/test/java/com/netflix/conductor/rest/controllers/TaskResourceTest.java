@@ -1,11 +1,11 @@
 /*
  * Copyright 2020 Conductor Authors.
- * <p>
+ *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
  * the License. You may obtain a copy of the License at
- * <p>
+ *
  * http://www.apache.org/licenses/LICENSE-2.0
- * <p>
+ *
  * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
  * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
  * specific language governing permissions and limitations under the License.
@@ -29,15 +29,19 @@ import com.netflix.conductor.common.metadata.tasks.TaskResult;
 import com.netflix.conductor.common.run.ExternalStorageLocation;
 import com.netflix.conductor.common.run.SearchResult;
 import com.netflix.conductor.common.run.TaskSummary;
+import com.netflix.conductor.core.exception.NotFoundException;
 import com.netflix.conductor.model.TaskModel;
 import com.netflix.conductor.service.TaskService;
 import com.netflix.conductor.service.WorkflowService;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -226,5 +230,49 @@ public class TaskResourceTest {
         assertEquals(
                 externalStorageLocation,
                 taskResource.getExternalStorageLocation("path", "operation", "payloadType"));
+    }
+
+    @Test(expected = NotFoundException.class)
+    public void testUpdateTaskByRefNameWorkflowNotFound() {
+        // Test when workflow doesn't exist
+        when(mockTaskService.updateTask(anyString(), anyString(), any(TaskResult.Status.class), anyString(), anyMap()))
+                .thenThrow(new NotFoundException("Found no running task taskRefName of workflow non-existent-workflow to update"));
+        
+        try {
+            taskResource.updateTask("non-existent-workflow", "taskRefName", TaskResult.Status.COMPLETED, "workerId", Map.of());
+            fail("Expected NotFoundException to be thrown");
+        } catch (NotFoundException ex) {
+            assertTrue(ex.getMessage().contains("non-existent-workflow"));
+            assertTrue(ex.getMessage().contains("taskRefName"));
+            throw ex;
+        }
+    }
+
+    @Test(expected = NotFoundException.class)
+    public void testUpdateTaskByRefNameTaskNotFound() {
+        // Test when task reference name doesn't exist in workflow
+        when(mockTaskService.updateTask(anyString(), anyString(), any(TaskResult.Status.class), anyString(), anyMap()))
+                .thenThrow(new NotFoundException("Found no running task non-existent-task-ref of workflow workflowId to update"));
+        
+        try {
+            taskResource.updateTask("workflowId", "non-existent-task-ref", TaskResult.Status.COMPLETED, "workerId", Map.of());
+            fail("Expected NotFoundException to be thrown");
+        } catch (NotFoundException ex) {
+            assertTrue(ex.getMessage().contains("workflowId"));
+            assertTrue(ex.getMessage().contains("non-existent-task-ref"));
+            throw ex;
+        }
+    }
+
+    @Test
+    public void testUpdateTaskByRefNameSuccess() {
+        // Test successful update
+        when(mockTaskService.updateTask(anyString(), anyString(), any(TaskResult.Status.class), anyString(), anyMap()))
+                .thenReturn("task123");
+        
+        String result = taskResource.updateTask("workflow123", "taskRefName", TaskResult.Status.COMPLETED, "workerId", Map.of());
+        
+        assertNotNull(result);
+        assertEquals("task123", result);
     }
 }
