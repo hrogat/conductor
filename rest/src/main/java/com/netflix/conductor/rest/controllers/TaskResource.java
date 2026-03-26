@@ -115,7 +115,8 @@ public class TaskResource {
         if (taskId == null) {
             throw new NotFoundException(
                     String.format(
-                            "Found no running task %s of workflow %s to update", taskRefName, workflowId));
+                            "Found no running task %s of workflow %s to update",
+                            taskRefName, workflowId));
         }
         return taskId;
     }
@@ -135,7 +136,8 @@ public class TaskResource {
         if (pending == null) {
             throw new NotFoundException(
                     String.format(
-                            "Found no running task %s of workflow %s to update", taskRefName, workflowId));
+                            "Found no running task %s of workflow %s to update",
+                            taskRefName, workflowId));
         }
 
         TaskResult taskResult = new TaskResult(pending);

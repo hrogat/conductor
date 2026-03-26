@@ -114,7 +114,9 @@ public class TaskResourceTest {
                         anyString(),
                         any(Map.class)))
                 .thenReturn("task123");
-        assertEquals("task123", taskResource.updateTask(workflowId, taskRefName, status, workerId, output));
+        assertEquals(
+                "task123",
+                taskResource.updateTask(workflowId, taskRefName, status, workerId, output));
     }
 
     @Test
