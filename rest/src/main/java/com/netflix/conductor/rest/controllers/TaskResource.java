@@ -111,6 +111,22 @@ public class TaskResource {
             @RequestParam(value = "workerid", required = false) String workerId,
             @RequestBody Map<String, Object> output) {
 
+        // Validate workflow existence
+        Workflow workflow = workflowService.getExecutionStatus(workflowId, false);
+        if (workflow == null) {
+            throw new NotFoundException(
+                    String.format("Workflow not found for workflowId: %s", workflowId));
+        }
+
+        // Validate task reference existence
+        Task pending = taskService.getPendingTaskForWorkflow(workflowId, taskRefName);
+        if (pending == null) {
+            throw new NotFoundException(
+                    String.format(
+                            "Task not found for taskRefName: %s in workflow: %s",
+                            taskRefName, workflowId));
+        }
+
         return taskService.updateTask(workflowId, taskRefName, status, workerId, output);
     }
 
