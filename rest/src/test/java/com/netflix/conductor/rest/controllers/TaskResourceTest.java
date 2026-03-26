@@ -247,8 +247,10 @@ public class TaskResourceTest {
         pendingTask.setWorkflowInstanceId(workflowId);
         pendingTask.setReferenceTaskName(taskRefName);
 
-        when(mockTaskService.getPendingTaskForWorkflow(workflowId, taskRefName)).thenReturn(pendingTask);
-        when(mockTaskService.updateTask(workflowId, taskRefName, status, workerId, output)).thenReturn("task-123");
+        when(mockTaskService.getPendingTaskForWorkflow(workflowId, taskRefName))
+                .thenReturn(pendingTask);
+        when(mockTaskService.updateTask(workflowId, taskRefName, status, workerId, output))
+                .thenReturn("task-123");
 
         String result = taskResource.updateTask(workflowId, taskRefName, status, workerId, output);
         assertEquals("task-123", result);
@@ -280,6 +282,30 @@ public class TaskResourceTest {
         output.put("result", "success");
 
         when(mockTaskService.getPendingTaskForWorkflow(workflowId, taskRefName)).thenReturn(null);
+
+        assertThrows(
+                NotFoundException.class,
+                () -> taskResource.updateTask(workflowId, taskRefName, status, workerId, output));
+    }
+
+    @Test
+    public void testUpdateTaskByRefName_UpdateTaskReturnsNull() {
+        String workflowId = "test-workflow-id";
+        String taskRefName = "test-task-ref";
+        TaskResult.Status status = TaskResult.Status.COMPLETED;
+        String workerId = "test-worker";
+        Map<String, Object> output = new HashMap<>();
+        output.put("result", "success");
+
+        Task pendingTask = new Task();
+        pendingTask.setTaskId("task-123");
+        pendingTask.setWorkflowInstanceId(workflowId);
+        pendingTask.setReferenceTaskName(taskRefName);
+
+        when(mockTaskService.getPendingTaskForWorkflow(workflowId, taskRefName))
+                .thenReturn(pendingTask);
+        when(mockTaskService.updateTask(workflowId, taskRefName, status, workerId, output))
+                .thenReturn(null);
 
         assertThrows(
                 NotFoundException.class,

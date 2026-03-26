@@ -90,7 +90,7 @@ public class TaskResource {
         return taskResult.getTaskId();
     }
 
-    @PostMapping("/update-v2")
+    @PostMapping(value = "/update-v2")
     @Operation(summary = "Update a task and return the next available task to be processed")
     public ResponseEntity<Task> updateTaskV2(@RequestBody @Valid TaskResult taskResult) {
         TaskModel updatedTask = taskService.updateTask(taskResult);
@@ -119,7 +119,15 @@ public class TaskResource {
                             taskRefName, workflowId));
         }
 
-        return taskService.updateTask(workflowId, taskRefName, status, workerId, output);
+        String result = taskService.updateTask(workflowId, taskRefName, status, workerId, output);
+        if (result == null) {
+            throw new NotFoundException(
+                    String.format(
+                            "Found no running task %s of workflow %s to update",
+                            taskRefName, workflowId));
+        }
+
+        return result;
     }
 
     @PostMapping(
