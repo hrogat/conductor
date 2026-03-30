@@ -29,12 +29,14 @@ import com.netflix.conductor.common.metadata.tasks.TaskResult;
 import com.netflix.conductor.common.run.ExternalStorageLocation;
 import com.netflix.conductor.common.run.SearchResult;
 import com.netflix.conductor.common.run.TaskSummary;
+import com.netflix.conductor.core.exception.NotFoundException;
 import com.netflix.conductor.model.TaskModel;
 import com.netflix.conductor.service.TaskService;
 import com.netflix.conductor.service.WorkflowService;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -226,5 +228,35 @@ public class TaskResourceTest {
         assertEquals(
                 externalStorageLocation,
                 taskResource.getExternalStorageLocation("path", "operation", "payloadType"));
+    }
+
+    @Test
+    public void testUpdateTaskByRefNameWithInvalidWorkflowId() {
+        when(mockTaskService.getPendingTaskForWorkflow(anyString(), anyString())).thenReturn(null);
+        assertThrows(
+                NotFoundException.class,
+                () -> {
+                    taskResource.updateTask(
+                            "bad-workflow-id",
+                            "wait_deployment_status",
+                            TaskResult.Status.COMPLETED,
+                            null,
+                            new HashMap<>());
+                });
+    }
+
+    @Test
+    public void testUpdateTaskByRefNameWithInvalidTaskRefName() {
+        when(mockTaskService.getPendingTaskForWorkflow(anyString(), anyString())).thenReturn(null);
+        assertThrows(
+                NotFoundException.class,
+                () -> {
+                    taskResource.updateTask(
+                            "dd3afc05-5ad1-4765-92bf-b951df21d79e",
+                            "bad_task_ref",
+                            TaskResult.Status.COMPLETED,
+                            null,
+                            new HashMap<>());
+                });
     }
 }
