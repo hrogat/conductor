@@ -35,6 +35,7 @@ import com.netflix.conductor.service.WorkflowService;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -94,6 +95,36 @@ public class TaskResourceTest {
         taskModel.setTaskId("123");
         when(mockTaskService.updateTask(any(TaskResult.class))).thenReturn(taskModel);
         assertEquals("123", taskResource.updateTask(taskResult));
+    }
+
+    @Test
+    public void testUpdateTaskByRefName() {
+        String workflowId = "test-workflow-id";
+        String taskRefName = "test-task-ref";
+        TaskResult.Status status = TaskResult.Status.COMPLETED;
+        String workerId = "test-worker-id";
+        Map<String, Object> output = new HashMap<>();
+        output.put("key", "value");
+
+        when(mockTaskService.updateTask(workflowId, taskRefName, status, workerId, output))
+                .thenReturn("test-task-id");
+        assertEquals("test-task-id", taskResource.updateTask(workflowId, taskRefName, status, workerId, output));
+    }
+
+    @Test
+    public void testUpdateTaskByRefNameNotFound() {
+        String workflowId = "test-workflow-id";
+        String taskRefName = "test-task-ref";
+        TaskResult.Status status = TaskResult.Status.COMPLETED;
+        String workerId = "test-worker-id";
+        Map<String, Object> output = new HashMap<>();
+        output.put("key", "value");
+
+        when(mockTaskService.updateTask(workflowId, taskRefName, status, workerId, output))
+                .thenReturn(null);
+        assertThrows(
+                NotFoundException.class,
+                () -> taskResource.updateTask(workflowId, taskRefName, status, workerId, output));
     }
 
     @Test
