@@ -1,11 +1,11 @@
 /*
  * Copyright 2020 Conductor Authors.
- * <p>
+ *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
  * the License. You may obtain a copy of the License at
- * <p>
+ *
  * http://www.apache.org/licenses/LICENSE-2.0
- * <p>
+ *
  * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
  * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
  * specific language governing permissions and limitations under the License.
@@ -13,6 +13,7 @@
 package com.netflix.conductor.service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.Test;
@@ -27,13 +28,18 @@ import com.netflix.conductor.common.metadata.tasks.Task;
 import com.netflix.conductor.common.metadata.tasks.TaskResult;
 import com.netflix.conductor.common.run.SearchResult;
 import com.netflix.conductor.common.run.TaskSummary;
+import com.netflix.conductor.core.exception.NotFoundException;
 import com.netflix.conductor.dao.QueueDAO;
+import com.netflix.conductor.model.TaskModel;
 
 import jakarta.validation.ConstraintViolationException;
 
 import static com.netflix.conductor.TestUtils.getConstraintViolationMessages;
 
 import static org.junit.Assert.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -242,5 +248,56 @@ public class TaskServiceTest {
         when(executionService.getSearchTasksV2("query", "*", 0, 2, "Sort"))
                 .thenReturn(searchResult);
         assertEquals(searchResult, taskService.searchV2(0, 2, "Sort", "*", "query"));
+    }
+
+    @Test(expected = NotFoundException.class)
+    public void testUpdateTaskByRefNameWorkflowNotFound() {
+        // Test when workflow doesn't exist
+        when(executionService.getPendingTaskForWorkflow(anyString(), anyString())).thenReturn(null);
+        
+        try {
+            taskService.updateTask("non-existent-workflow", "taskRefName", TaskResult.Status.COMPLETED, "workerId", Map.of());
+            fail("Expected NotFoundException to be thrown");
+        } catch (NotFoundException ex) {
+            assertTrue(ex.getMessage().contains("non-existent-workflow"));
+            assertTrue(ex.getMessage().contains("taskRefName"));
+            throw ex;
+        }
+    }
+
+    @Test(expected = NotFoundException.class)
+    public void testUpdateTaskByRefNameTaskNotFound() {
+        // Test when task reference name doesn't exist in workflow
+        when(executionService.getPendingTaskForWorkflow(anyString(), anyString())).thenReturn(null);
+        
+        try {
+            taskService.updateTask("workflowId", "non-existent-task-ref", TaskResult.Status.COMPLETED, "workerId", Map.of());
+            fail("Expected NotFoundException to be thrown");
+        } catch (NotFoundException ex) {
+            assertTrue(ex.getMessage().contains("workflowId"));
+            assertTrue(ex.getMessage().contains("non-existent-task-ref"));
+            throw ex;
+        }
+    }
+
+    @Test
+    public void testUpdateTaskByRefNameSuccess() {
+        // Test successful update
+        Task pendingTask = new Task();
+        pendingTask.setTaskId("task123");
+        pendingTask.setWorkflowInstanceId("workflow123");
+        pendingTask.setTaskType("HUMAN");
+        pendingTask.setStatus(Task.Status.IN_PROGRESS); // Set a valid status
+        
+        TaskModel updatedTaskModel = new TaskModel();
+        updatedTaskModel.setTaskId("task123");
+        
+        when(executionService.getPendingTaskForWorkflow(anyString(), anyString())).thenReturn(pendingTask);
+        when(executionService.updateTask(any(TaskResult.class))).thenReturn(updatedTaskModel);
+        
+        String result = taskService.updateTask("workflow123", "taskRefName", TaskResult.Status.COMPLETED, "workerId", Map.of());
+        
+        assertNotNull(result);
+        assertEquals("task123", result);
     }
 }
