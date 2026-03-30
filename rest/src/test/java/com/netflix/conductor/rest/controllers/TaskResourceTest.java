@@ -20,6 +20,8 @@ import java.util.Map;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.http.ResponseEntity;
 
 import com.netflix.conductor.common.metadata.tasks.PollData;
@@ -29,12 +31,14 @@ import com.netflix.conductor.common.metadata.tasks.TaskResult;
 import com.netflix.conductor.common.run.ExternalStorageLocation;
 import com.netflix.conductor.common.run.SearchResult;
 import com.netflix.conductor.common.run.TaskSummary;
+import com.netflix.conductor.core.exception.NotFoundException;
 import com.netflix.conductor.model.TaskModel;
 import com.netflix.conductor.service.TaskService;
 import com.netflix.conductor.service.WorkflowService;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -44,6 +48,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@RunWith(MockitoJUnitRunner.class)
 public class TaskResourceTest {
 
     private TaskService mockTaskService;
@@ -226,5 +231,84 @@ public class TaskResourceTest {
         assertEquals(
                 externalStorageLocation,
                 taskResource.getExternalStorageLocation("path", "operation", "payloadType"));
+    }
+
+    @Test
+    public void testUpdateTaskByRefName() {
+        String workflowId = "test-workflow-id";
+        String taskRefName = "test-task-ref";
+        TaskResult.Status status = TaskResult.Status.COMPLETED;
+        String workerId = "test-worker";
+        Map<String, Object> output = new HashMap<>();
+        output.put("result", "success");
+
+        Task pendingTask = new Task();
+        pendingTask.setTaskId("task-123");
+        pendingTask.setWorkflowInstanceId(workflowId);
+        pendingTask.setReferenceTaskName(taskRefName);
+
+        when(mockTaskService.getPendingTaskForWorkflow(workflowId, taskRefName))
+                .thenReturn(pendingTask);
+        when(mockTaskService.updateTask(workflowId, taskRefName, status, workerId, output))
+                .thenReturn("task-123");
+
+        String result = taskResource.updateTask(workflowId, taskRefName, status, workerId, output);
+        assertEquals("task-123", result);
+    }
+
+    @Test
+    public void testUpdateTaskByRefName_WorkflowNotFound() {
+        String workflowId = "non-existent-workflow-id";
+        String taskRefName = "test-task-ref";
+        TaskResult.Status status = TaskResult.Status.COMPLETED;
+        String workerId = "test-worker";
+        Map<String, Object> output = new HashMap<>();
+        output.put("result", "success");
+
+        when(mockTaskService.getPendingTaskForWorkflow(workflowId, taskRefName)).thenReturn(null);
+
+        assertThrows(
+                NotFoundException.class,
+                () -> taskResource.updateTask(workflowId, taskRefName, status, workerId, output));
+    }
+
+    @Test
+    public void testUpdateTaskByRefName_TaskNotFound() {
+        String workflowId = "test-workflow-id";
+        String taskRefName = "non-existent-task-ref";
+        TaskResult.Status status = TaskResult.Status.COMPLETED;
+        String workerId = "test-worker";
+        Map<String, Object> output = new HashMap<>();
+        output.put("result", "success");
+
+        when(mockTaskService.getPendingTaskForWorkflow(workflowId, taskRefName)).thenReturn(null);
+
+        assertThrows(
+                NotFoundException.class,
+                () -> taskResource.updateTask(workflowId, taskRefName, status, workerId, output));
+    }
+
+    @Test
+    public void testUpdateTaskByRefName_UpdateTaskReturnsNull() {
+        String workflowId = "test-workflow-id";
+        String taskRefName = "test-task-ref";
+        TaskResult.Status status = TaskResult.Status.COMPLETED;
+        String workerId = "test-worker";
+        Map<String, Object> output = new HashMap<>();
+        output.put("result", "success");
+
+        Task pendingTask = new Task();
+        pendingTask.setTaskId("task-123");
+        pendingTask.setWorkflowInstanceId(workflowId);
+        pendingTask.setReferenceTaskName(taskRefName);
+
+        when(mockTaskService.getPendingTaskForWorkflow(workflowId, taskRefName))
+                .thenReturn(pendingTask);
+        when(mockTaskService.updateTask(workflowId, taskRefName, status, workerId, output))
+                .thenReturn(null);
+
+        assertThrows(
+                NotFoundException.class,
+                () -> taskResource.updateTask(workflowId, taskRefName, status, workerId, output));
     }
 }
