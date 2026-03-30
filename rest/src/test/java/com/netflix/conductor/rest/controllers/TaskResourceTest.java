@@ -29,16 +29,20 @@ import com.netflix.conductor.common.metadata.tasks.TaskResult;
 import com.netflix.conductor.common.run.ExternalStorageLocation;
 import com.netflix.conductor.common.run.SearchResult;
 import com.netflix.conductor.common.run.TaskSummary;
+import com.netflix.conductor.core.exception.NotFoundException;
 import com.netflix.conductor.model.TaskModel;
 import com.netflix.conductor.service.TaskService;
 import com.netflix.conductor.service.WorkflowService;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -226,5 +230,27 @@ public class TaskResourceTest {
         assertEquals(
                 externalStorageLocation,
                 taskResource.getExternalStorageLocation("path", "operation", "payloadType"));
+    }
+
+    @Test
+    public void testUpdateTaskByRefName_NotFound() {
+        when(mockTaskService.updateTask(anyString(), anyString(), any(TaskResult.Status.class), anyString(), any())).thenReturn(null);
+        assertThrows(NotFoundException.class, () -> {
+            taskResource.updateTask("non-existent-workflow-id", "non-existent-task-ref", TaskResult.Status.COMPLETED, null, new HashMap<>());
+        });
+    }
+
+    @Test
+    public void testUpdateTaskByRefName_Success() {
+        when(mockTaskService.updateTask(
+            eq("workflow-123"), 
+            eq("task-ref-123"), 
+            eq(TaskResult.Status.COMPLETED), 
+            isNull(), 
+            any()
+        )).thenReturn("task-123");
+
+        String taskId = taskResource.updateTask("workflow-123", "task-ref-123", TaskResult.Status.COMPLETED, null, new HashMap<>());
+        assertEquals("task-123", taskId);
     }
 }
