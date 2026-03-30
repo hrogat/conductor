@@ -29,12 +29,14 @@ import com.netflix.conductor.common.metadata.tasks.TaskResult;
 import com.netflix.conductor.common.run.ExternalStorageLocation;
 import com.netflix.conductor.common.run.SearchResult;
 import com.netflix.conductor.common.run.TaskSummary;
+import com.netflix.conductor.core.exception.NotFoundException;
 import com.netflix.conductor.model.TaskModel;
 import com.netflix.conductor.service.TaskService;
 import com.netflix.conductor.service.WorkflowService;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -226,5 +228,35 @@ public class TaskResourceTest {
         assertEquals(
                 externalStorageLocation,
                 taskResource.getExternalStorageLocation("path", "operation", "payloadType"));
+    }
+
+    @Test
+    public void testUpdateTaskByRefName() {
+        String workflowId = "dd3afc05-5ad1-4765-92bf-b951df21d79e";
+        String taskRefName = "wait_deployment_status";
+        TaskResult.Status status = TaskResult.Status.COMPLETED;
+        String workerId = "worker1";
+        Map<String, Object> output = new HashMap<>();
+        output.put("key", "value");
+
+        when(mockTaskService.updateTask(workflowId, taskRefName, status, workerId, output))
+                .thenReturn("task123");
+        assertEquals("task123", taskResource.updateTask(workflowId, taskRefName, status, workerId, output));
+    }
+
+    @Test
+    public void testUpdateTaskByRefNameNotFound() {
+        String workflowId = "bad-workflow-id";
+        String taskRefName = "wait_deployment_status";
+        TaskResult.Status status = TaskResult.Status.COMPLETED;
+        String workerId = "worker1";
+        Map<String, Object> output = new HashMap<>();
+        output.put("key", "value");
+
+        when(mockTaskService.updateTask(workflowId, taskRefName, status, workerId, output))
+                .thenThrow(new NotFoundException("Task not found for workflowId: %s and taskRefName: %s", workflowId, taskRefName));
+        assertThrows(
+                NotFoundException.class,
+                () -> taskResource.updateTask(workflowId, taskRefName, status, workerId, output));
     }
 }

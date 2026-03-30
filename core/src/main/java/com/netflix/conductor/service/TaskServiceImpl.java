@@ -33,6 +33,7 @@ import com.netflix.conductor.common.metadata.tasks.TaskResult;
 import com.netflix.conductor.common.run.ExternalStorageLocation;
 import com.netflix.conductor.common.run.SearchResult;
 import com.netflix.conductor.common.run.TaskSummary;
+import com.netflix.conductor.core.exception.NotFoundException;
 import com.netflix.conductor.core.utils.QueueUtils;
 import com.netflix.conductor.dao.QueueDAO;
 import com.netflix.conductor.metrics.Monitors;
@@ -153,7 +154,8 @@ public class TaskServiceImpl implements TaskService {
             Map<String, Object> output) {
         Task pending = getPendingTaskForWorkflow(workflowId, taskRefName);
         if (pending == null) {
-            return null;
+            throw new NotFoundException(
+                    "Task not found for workflowId: %s and taskRefName: %s", workflowId, taskRefName);
         }
 
         TaskResult taskResult = new TaskResult(pending);
