@@ -29,12 +29,15 @@ import com.netflix.conductor.common.metadata.tasks.TaskResult;
 import com.netflix.conductor.common.run.ExternalStorageLocation;
 import com.netflix.conductor.common.run.SearchResult;
 import com.netflix.conductor.common.run.TaskSummary;
+import com.netflix.conductor.common.run.Workflow;
+import com.netflix.conductor.core.exception.NotFoundException;
 import com.netflix.conductor.model.TaskModel;
 import com.netflix.conductor.service.TaskService;
 import com.netflix.conductor.service.WorkflowService;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -47,15 +50,14 @@ import static org.mockito.Mockito.when;
 public class TaskResourceTest {
 
     private TaskService mockTaskService;
-
+    private WorkflowService mockWorkflowService;
     private TaskResource taskResource;
-    private WorkflowService workflowService;
 
     @Before
     public void before() {
         this.mockTaskService = mock(TaskService.class);
-        this.workflowService = mock(WorkflowService.class);
-        this.taskResource = new TaskResource(this.mockTaskService, this.workflowService);
+        this.mockWorkflowService = mock(WorkflowService.class);
+        this.taskResource = new TaskResource(this.mockTaskService, this.mockWorkflowService);
     }
 
     @Test
@@ -226,5 +228,55 @@ public class TaskResourceTest {
         assertEquals(
                 externalStorageLocation,
                 taskResource.getExternalStorageLocation("path", "operation", "payloadType"));
+    }
+
+    @Test
+    public void testUpdateTaskByRefNameWithInvalidWorkflowId() {
+        String workflowId = "non-existent-workflow";
+        String taskRefName = "wait_deployment_status";
+        TaskResult.Status status = TaskResult.Status.COMPLETED;
+        String workerId = "worker1";
+        Map<String, Object> output = new HashMap<>();
+
+        when(mockWorkflowService.getExecutionStatus(workflowId, false)).thenReturn(null);
+
+        NotFoundException exception =
+                assertThrows(
+                        NotFoundException.class,
+                        () ->
+                                taskResource.updateTask(
+                                        workflowId, taskRefName, status, workerId, output));
+
+        assertEquals(
+                String.format("Workflow not found for workflowId: %s", workflowId),
+                exception.getMessage());
+    }
+
+    @Test
+    public void testUpdateTaskByRefNameWithInvalidTaskRefName() {
+        String workflowId = "valid-workflow";
+        String taskRefName = "non-existent-task-ref";
+        TaskResult.Status status = TaskResult.Status.COMPLETED;
+        String workerId = "worker1";
+        Map<String, Object> output = new HashMap<>();
+
+        Workflow workflow = new Workflow();
+        workflow.setWorkflowId(workflowId);
+
+        when(mockWorkflowService.getExecutionStatus(workflowId, false)).thenReturn(workflow);
+        when(mockTaskService.getPendingTaskForWorkflow(workflowId, taskRefName)).thenReturn(null);
+
+        NotFoundException exception =
+                assertThrows(
+                        NotFoundException.class,
+                        () ->
+                                taskResource.updateTask(
+                                        workflowId, taskRefName, status, workerId, output));
+
+        assertEquals(
+                String.format(
+                        "Task not found for taskRefName: %s in workflow: %s",
+                        taskRefName, workflowId),
+                exception.getMessage());
     }
 }
