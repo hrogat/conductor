@@ -29,6 +29,7 @@ import com.netflix.conductor.common.metadata.tasks.TaskResult;
 import com.netflix.conductor.common.run.ExternalStorageLocation;
 import com.netflix.conductor.common.run.SearchResult;
 import com.netflix.conductor.common.run.TaskSummary;
+import com.netflix.conductor.core.exception.NotFoundException;
 import com.netflix.conductor.model.TaskModel;
 import com.netflix.conductor.service.TaskService;
 import com.netflix.conductor.service.WorkflowService;
@@ -94,6 +95,24 @@ public class TaskResourceTest {
         taskModel.setTaskId("123");
         when(mockTaskService.updateTask(any(TaskResult.class))).thenReturn(taskModel);
         assertEquals("123", taskResource.updateTask(taskResult));
+    }
+
+    @Test
+    public void testUpdateTaskByRefName() {
+        Map<String, Object> output = new HashMap<>();
+        output.put("key", "value");
+        when(mockTaskService.updateTask(anyString(), anyString(), any(TaskResult.Status.class), anyString(), any(Map.class)))
+                .thenReturn("123");
+        assertEquals("123", taskResource.updateTask("workflowId", "taskRefName", TaskResult.Status.COMPLETED, "workerId", output));
+    }
+
+    @Test(expected = NotFoundException.class)
+    public void testUpdateTaskByRefNameNotFound() {
+        Map<String, Object> output = new HashMap<>();
+        output.put("key", "value");
+        when(mockTaskService.updateTask(anyString(), anyString(), any(TaskResult.Status.class), anyString(), any(Map.class)))
+                .thenReturn(null);
+        taskResource.updateTask("workflowId", "taskRefName", TaskResult.Status.COMPLETED, "workerId", output);
     }
 
     @Test
